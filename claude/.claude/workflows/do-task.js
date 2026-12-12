@@ -29,9 +29,8 @@ const PLAN_SCHEMA = {
     summary: { type: 'string' },
     domain_skills: {
       type: 'array',
-      items: {
-        enum: ['priority-api', 'monday-kit', 'tdd', 'bulletproof-react'],
-      },
+      // Names of skills from the available-skills list that apply to this task.
+      items: { type: 'string' },
     },
     files: {
       type: 'array',
@@ -132,7 +131,7 @@ const TASK_REF =
 if (!TASK_REF) {
   return {
     error:
-      "No task reference provided. Pass it as args — e.g. Workflow({name: 'do-task', args: '#42'}) or a spec path / monday board-id/item-id.",
+      "No task reference provided. Pass it as args — e.g. Workflow({name: 'do-task', args: '#42'}) or a spec path.",
   };
 }
 
@@ -143,34 +142,27 @@ log('Task ref: ' + TASK_REF);
 
 const plan = await agent(
   '## Task Planner\n\n' +
-    'You are a senior engineer planning an implementation for this project: **monday-priority-integration** — an Express.js + TypeScript backend connecting monday.com with Priority ERP.\n\n' +
+    'You are a senior engineer planning an implementation for this project.\n\n' +
     '### Your job\n' +
     '1. Load the `backlog` skill and call **fetch** with this task reference: `' +
     TASK_REF +
     '`\n' +
     '2. Read the returned task AND its parent PRD in full.\n' +
     '3. Explore the codebase to understand the affected area:\n' +
-    '   - Read CLAUDE.md for architecture overview\n' +
-    '   - Read `src/workflow/workflow.routes.ts` to understand registered routes\n' +
+    '   - Read CLAUDE.md / README for the architecture overview and conventions\n' +
+    '   - Find the entry points and modules the task touches\n' +
     '   - Grep for existing patterns similar to what the task requires\n' +
-    '4. Identify domain skills needed:\n' +
-    '   - Task touches Priority ERP → `priority-api`\n' +
-    '   - Task touches monday.com API → `monday-kit`\n' +
+    '4. Identify which of your available skills apply (return their names; empty if none):\n' +
     '   - Task has testable logic → `tdd`\n' +
-    '   - Task touches UI/views → `bulletproof-react`\n' +
+    '   - Any other available skill whose description matches the task\n' +
     '5. Produce a precise implementation plan:\n' +
     '   - List every file to create/modify/delete with a one-line reason\n' +
     '   - Write ordered implementation steps (concrete enough to execute without re-reading the task)\n' +
     '   - Flag if tests are required\n' +
     '   - Note any caveats (external dependencies, unclear acceptance criteria, etc.)\n\n' +
-    '### Project conventions to apply\n' +
-    '- New workflow feature → `src/workflow/<name>/` with router + controller + strategy handler; register in `workflow.routes.ts`\n' +
-    '- Validation via Zod in `dto/` folder; never validate deep in logic\n' +
-    '- Errors extend from `src/common/errors/` or feature-local `errors/` folder\n' +
-    '- `asyncHandler` wraps every async route handler\n' +
-    '- `ServerResponse.success()` / `ServerResponse.failure()` for all responses\n' +
-    '- Path alias `src/*` — never relative `../../`\n' +
-    '- `unknown` not `any` — Biome enforces `noExplicitAny`\n\n' +
+    '### Conventions\n' +
+    '- Follow the conventions documented in CLAUDE.md and shown by the surrounding code (structure, naming, imports, error handling, validation)\n' +
+    '- Prefer extending existing patterns over introducing new ones\n\n' +
     'Return structured output only.',
   { label: 'plan', phase: 'Plan', schema: PLAN_SCHEMA },
 );
@@ -207,33 +199,27 @@ const planBlock =
   (plan.test_required ? '**Tests required: yes**\n\n' : '') +
   (plan.caveats ? '**Caveats:** ' + plan.caveats + '\n\n' : '');
 
-const domainBlock = plan.domain_skills.includes('priority-api')
-  ? '\n### Priority ERP rules\n- Use `Priority` class from `src/priority/priority-boost.ts`\n- Check entity/subform field names before writing — use the `priority-api` skill as reference\n- Paginate with BATCH_SIZE=100 pattern\n'
-  : '';
-
-const mondayBlock = plan.domain_skills.includes('monday-kit')
-  ? '\n### monday.com API rules\n- Import from `@boostmoveo/monday-kit` only\n- Backend: `MondayApi` — never raw `monday-sdk-js`\n- Verify column value formats with `ask_developer_docs` before mutating\n- Use `for await` for paginated readers\n'
+const skillsBlock = plan.domain_skills.length
+  ? '\n### Skills to apply\n- Load and follow these skills: ' +
+    plan.domain_skills.map((k) => '`' + k + '`').join(', ') +
+    '\n'
   : '';
 
 const impl = await agent(
   '## Implementer\n\n' +
-    'You are a senior engineer implementing a task for **monday-priority-integration** (Express.js + TypeScript backend).\n\n' +
+    'You are a senior engineer implementing a task for this project.\n\n' +
     planBlock +
     '### Hard rules\n' +
-    '- `unknown` not `any` — Biome `noExplicitAny` will error\n' +
+    '- Follow the project conventions in CLAUDE.md and the surrounding code\n' +
     '- Guard clauses at the top — no deep nesting\n' +
-    '- Parse inputs with Zod at route boundary; trust typed state inside logic\n' +
-    '- Throw descriptive errors on invalid state — use existing error classes\n' +
+    '- Validate input at the boundary; trust typed state inside the logic\n' +
+    '- Throw descriptive errors on invalid state — use existing error types\n' +
     '- Functions must read like English sentences — no cryptic names\n' +
-    '- `asyncHandler` on every async route handler\n' +
-    '- `ServerResponse.success()` / `ServerResponse.failure()` for all responses\n' +
-    '- `src/*` path alias, never `../../`\n' +
-    domainBlock +
-    mondayBlock +
+    skillsBlock +
     '\n### After writing code\n' +
-    '1. Run `npm run lint` — fix all Biome errors before reporting done\n' +
+    '1. Run the project lint/type-check command (find it in package.json, CLAUDE.md or the Makefile) — fix all errors before reporting done\n' +
     (plan.test_required
-      ? '2. Write tests using vitest. Run `npm test` — all must pass.\n'
+      ? '2. Write tests with the project test runner and run the test command — all must pass.\n'
       : '') +
     '\nUse the `backlog` skill **update-status** to set the task `' +
     TASK_REF +
@@ -269,16 +255,15 @@ const [correctnessReview, conventionsReview] = await parallel([
       '## Code Reviewer — Correctness & Logic\n\n' +
         'Review the implementation of task `' +
         TASK_REF +
-        '` in the **monday-priority-integration** repo.\n\n' +
+        '` in this repo.\n\n' +
         diffContext +
         '### Your lens: correctness and bugs\n' +
         'Look for:\n' +
         '- Logic errors, off-by-one, null/undefined deref\n' +
         '- Missing error handling at system boundaries (external API calls, DB queries)\n' +
         '- Unhandled promise rejections\n' +
-        '- Incorrect use of Priority ERP API (wrong entity names, missing key fields, no pagination when needed)\n' +
-        '- Incorrect use of monday.com API (wrong column value format, missing `for await` on paginated readers)\n' +
-        '- Race conditions or state mutations that break `asyncHandler` guarantees\n' +
+        '- Incorrect use of external APIs or libraries (wrong parameters, missing pagination, ignored return values)\n' +
+        '- Race conditions or shared-state mutations\n' +
         '- Security issues: command injection, missing input validation at boundaries\n\n' +
         'For each finding: file path, line hint if possible, severity (blocking/warning/nit), description, concrete fix.\n' +
         'Be ruthless on blocking issues. Approve only if zero blocking issues remain.\n\n' +
@@ -290,20 +275,16 @@ const [correctnessReview, conventionsReview] = await parallel([
       '## Code Reviewer — Conventions & Architecture\n\n' +
         'Review the implementation of task `' +
         TASK_REF +
-        '` in the **monday-priority-integration** repo.\n\n' +
+        '` in this repo.\n\n' +
         diffContext +
         '### Your lens: conventions and architecture\n' +
         'Look for:\n' +
-        '- `any` types — must be `unknown` with narrowing (Biome `noExplicitAny`)\n' +
+        '- Violations of the conventions in CLAUDE.md or the surrounding code (structure, naming, imports, error handling, response shapes)\n' +
+        '- Weak typing where the language allows stricter types\n' +
         '- Deep nesting instead of guard clauses\n' +
-        '- Validation logic inside business code instead of Zod at the boundary\n' +
-        '- Raw `monday-sdk-js` or `fetch` instead of `@boostmoveo/monday-kit`\n' +
-        '- Relative `../../` imports instead of `src/*` path alias\n' +
-        '- Missing `asyncHandler` wrapper on async route handlers\n' +
-        '- Using raw response object instead of `ServerResponse.success()` / `ServerResponse.failure()`\n' +
-        '- New feature placed outside `src/workflow/<name>/` folder convention\n' +
-        '- Router not registered in `workflow.routes.ts`\n' +
-        '- New error class not extending from `src/common/errors/`\n' +
+        '- Validation logic inside business code instead of at the boundary\n' +
+        '- New code placed outside the folder or module convention\n' +
+        '- New components not registered where the project expects them\n' +
         '- Unnecessary comments explaining WHAT code does (names should do that)\n\n' +
         'For each finding: file path, line hint if possible, severity (blocking/warning/nit), description, concrete fix.\n' +
         'Approve only if zero blocking issues remain.\n\n' +
@@ -360,18 +341,18 @@ const commit = await agent(
   '## Committer\n\n' +
     'Finalize the implementation of task `' +
     TASK_REF +
-    '` in **monday-priority-integration**.\n\n' +
+    '` in this repo.\n\n' +
     findingsBlock +
     '### Your job\n' +
     '1. Apply ALL **blocking** and **warning** fixes from the review findings above.\n' +
-    '2. Run `npm run lint` — must be clean before committing.\n' +
-    (plan.test_required ? '3. Run `npm test` — all tests must pass.\n' : '') +
+    '2. Run the project lint/type-check command — must be clean before committing.\n' +
+    (plan.test_required ? '3. Run the project test command — all tests must pass.\n' : '') +
     '3. Stage the changed files with `git add <file>` (never `git add -A`).\n' +
     '4. Commit using Conventional Commits format:\n' +
     '   - `feat:` new feature · `fix:` bug fix · `refactor:` no behavior change\n' +
     '   - Subject ≤50 chars, imperative mood ("add X" not "adds X")\n' +
     '   - Body only if the WHY is non-obvious\n' +
-    '   - End with: `Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>`\n' +
+    '   - End with the Co-Authored-By trailer given in your instructions, if any\n' +
     '5. Report: status (committed / fixes-applied-then-committed / nothing-to-commit / failed), the commit message used, and how many review fixes were applied.\n\n' +
     'Do NOT push. Do NOT amend previous commits. Do NOT skip hooks (--no-verify).\n\n' +
     'Structured output only.',
