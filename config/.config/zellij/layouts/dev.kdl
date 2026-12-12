@@ -1,0 +1,20 @@
+// dev: two tabs, "editor" (Neovim) and "agent" (Claude Code).
+// Open with `zj` (see ~/.oh-my-zsh/custom/aliases.zsh) or `zellij -n dev`.
+// Switch tabs: Ctrl l / Ctrl h at the edge of Neovim, or Ctrl Alt l / Ctrl Alt h.
+layout {
+    default_tab_template {
+        pane size=1 borderless=true {
+            plugin location="tab-bar"
+        }
+        children
+        pane size=1 borderless=true {
+            plugin location="status-bar"
+        }
+    }
+    tab name="editor" focus=true {
+        pane name="editor" command="nvim" start_suspended=false
+    }
+    tab name="agent" {
+        pane name="agent" command="claude" start_suspended=false
+    }
+}

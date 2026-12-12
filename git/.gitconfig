@@ -1,0 +1,17 @@
+[user]
+	name = Idan Dover
+# Email lives in an untracked file, written by install.sh (scripts/05-link.sh).
+[include]
+	path = ~/.gitconfig.local
+[credential "https://github.com"]
+	helper =
+	helper = !/opt/homebrew/bin/gh auth git-credential
+[credential "https://gist.github.com"]
+	helper =
+	helper = !/opt/homebrew/bin/gh auth git-credential
+[init]
+	defaultBranch = main
+[pull]
+	rebase = false
+[core]
+	editor = code --wait

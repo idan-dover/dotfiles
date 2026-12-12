@@ -1,0 +1,16 @@
+keybinds preset="unlock-first" secondary="Ctrl Alt" {
+    // One-chord shortcuts that work while locked (no Ctrl g needed)
+    shared_among "normal" "locked" {
+        bind "Ctrl Alt z" { ToggleFocusFullscreen; }  // zoom: same key in and out
+        bind "Ctrl Alt x" { CloseFocus; }
+        bind "Ctrl Alt t" { NewTab; }
+        bind "Ctrl Alt d" { Detach; }
+    }
+}
+
+// Zellij draws its UI with explicit colors instead of the terminal palette
+// (Ghostty 0x96f uses the background color as "black", which made text vanish).
+// Preview others live: Ctrl g o c (settings screen).
+theme "catppuccin-mocha"
+on_quit "quit"
+show_startup_tips false

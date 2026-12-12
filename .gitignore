@@ -1,0 +1,24 @@
+# macOS
+.DS_Store
+
+# oh-my-zsh plugin/theme clones: install.sh re-clones these (scripts/06-omz-plugins.sh)
+zsh/.oh-my-zsh/custom/plugins/zsh-ai/
+zsh/.oh-my-zsh/custom/plugins/zsh-autosuggestions/
+zsh/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting/
+zsh/.oh-my-zsh/custom/themes/powerlevel10k/
+
+# Junk that can land inside the whole-folder links (~/.claude/skills etc.)
+claude/.claude/skills/.trash/
+claude/.claude/skills/synced/
+claude/.claude/skills/composio-cli
+claude/.claude/skills/.venv/
+claude/.claude/skills/**/__pycache__/
+claude/.claude/**/.DS_Store
+
+# Never commit these, whatever package they appear in
+**/hosts.yml
+**/.env
+**/.env.*
+**/*.pem
+**/id_*
+.gitconfig.local

@@ -1,0 +1,11 @@
+# Automatically install Ghostty's terminfo on remote servers
+shell-integration-features = ssh-terminfo
+
+# Optional: Fallback to xterm-256color if installation fails
+# shell-integration-features = ssh-terminfo,ssh-env
+
+# Theme
+theme = Catppuccin Mocha
+
+# Option combos type symbols like ˙ instead of sending Alt. Zellij and Neovim both need real Alt
+macos-option-as-alt = true
